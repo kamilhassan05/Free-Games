@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -75,6 +76,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 
 .live{display:inline-flex;align-items:center;gap:.4rem;padding:.5rem .85rem;border-radius:999px;background:var(--surface);box-shadow:inset 0 0 0 2px var(--line);font:700 .9rem var(--body);white-space:nowrap}
 .live::before{content:"";width:.55rem;height:.55rem;border-radius:50%;background:var(--mint);box-shadow:0 0 0 3px rgba(37,184,150,.25)}
+[hidden]{display:none!important}
 
 /* Mobile Optimization */
 @media (max-width:960px){
@@ -195,14 +197,14 @@ footer a:hover{color:var(--ink)}
         </ul>
       </nav>
     </div>
-    <div class="storage-bar" id="storageBar">
+    <div class="storage-bar" id="storageBar" hidden>
       <span>💾</span>
       <span class="sbar"><i id="sbarFill"></i></span>
       <span><strong id="sUsed">…</strong> / <span id="sTotal">…</span></span>
       <a class="admin-link" href="admin.html">Admin →</a>
     </div>
     <div class="nav-actions">
-      <span class="live" id="liveBadge" title="Players connected">
+      <span class="live" id="liveBadge" title="Players connected" hidden>
         <b id="liveN">1</b>/<b id="liveMax">8</b> <span aria-hidden="true">&#128101;</span>
       </span>
       <a class="btn" href="#games">Play now</a>
@@ -389,68 +391,31 @@ document.querySelectorAll(".copy-btn").forEach(btn => {
   });
 });
 
-async function liveUsers(){
-  try {
-    const r = await fetch("/api/status", { cache: "no-store" }); const j = await r.json();
-    document.getElementById("liveN").textContent = j.clients; document.getElementById("liveMax").textContent = j.max;
-  } catch (e) { }
-}
-
-function humanKB(bytes){ return (bytes/1024).toFixed(0) + " KB"; }
-async function loadStorage(){
-  try {
-    const r = await fetch("/api/storage", {cache:"no-store"});
-    const s = await r.json();
-    if (s.total) {
-      document.getElementById("sUsed").textContent  = humanKB(s.used);
-      document.getElementById("sTotal").textContent = humanKB(s.total);
-      const pct = Math.min(100, (s.used / s.total) * 100);
-      document.getElementById("sbarFill").style.width = pct.toFixed(1) + "%";
-    }
-  } catch(e) { 
-    document.getElementById("sUsed").textContent = "N/A";
-    document.getElementById("sTotal").textContent = "N/A";
-  }
-}
-
 async function mergeUploadedGames(){
   try {
-    const r = await fetch("/api/games", {cache:"no-store"});
-    if (!r.ok) return;
-    const disk = await r.json();
-    if (!Array.isArray(disk)) return;
-    
-    // Fetch custom metadata for uploaded games
-    const rMeta = await fetch("/api/meta", {cache:"no-store"});
-    let meta = {};
-    if (rMeta.ok) {
-      meta = await rMeta.json();
-    }
-    
-    const diskSet = new Set(disk);
-    for (let i = GAMES.length - 1; i >= 0; i--) {
-      const fname = GAMES[i].href.replace(/^games\//, "");
-      if (!diskSet.has(fname)) GAMES.splice(i, 1);
-    }
-    const known = new Set(GAMES.map(g => g.href.replace(/^games\//, "")));
-    disk.forEach(fname => {
-      if (known.has(fname)) return;
-      
-      let title = fname.replace(/\.html$/,"").replace(/-/g," ").replace(/\b\w/g, c => c.toUpperCase());
-      let cat = "Other";
-      let emoji = "🎮";
-      let color = "#8fa0ff";
-      
-      // Use custom metadata if available
-      if (meta[fname]) {
-        if (meta[fname].title) title = meta[fname].title;
-        if (meta[fname].cat) cat = meta[fname].cat;
-        if (meta[fname].icon) emoji = meta[fname].icon;
-      }
-      
-      GAMES.push({title, cat, href:"games/" + fname, emoji, color});
-    });
-  } catch(e) { }
+    // GitHub Pages serves this manifest from the same /play/ directory.
+    const r = await fetch("./games.json?t=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) return; // Keep the built-in games list if no manifest exists yet.
+
+    const data = await r.json();
+    const entries = Array.isArray(data) ? data : data && data.games;
+    if (!Array.isArray(entries) || !entries.length) return;
+
+    const updated = entries
+      .filter(g => g && typeof g.file === "string" && /^[a-z0-9._-]+\.html?$/i.test(g.file))
+      .map(g => ({
+        title: String(g.title || g.file.replace(/\.html?$/i, "").replace(/[-_]/g, " ")),
+        cat: String(g.cat || "Other"),
+        href: "games/" + g.file,
+        emoji: String(g.emoji || "🎮"),
+        color: /^#[0-9a-f]{6}$/i.test(g.color || "") ? g.color : "#8fa0ff"
+      }));
+
+    // Replace the fallback list only when the manifest contains usable entries.
+    if (updated.length) GAMES.splice(0, GAMES.length, ...updated);
+  } catch (e) {
+    // A missing or temporarily unavailable manifest must not break the main page.
+  }
 }
 
 (async () => {
@@ -458,11 +423,6 @@ async function mergeUploadedGames(){
   buildChipsAndCats();
   render();
   updateCounts();
-  loadStorage();
-  
-  // IMMEDIATE call to avoid the delay
-  liveUsers(); 
-  setInterval(liveUsers, 5000);
 })();
 </script>
 </body>
