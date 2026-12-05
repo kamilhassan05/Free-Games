@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -150,8 +151,13 @@ function utf8ToB64(str){ return b64FromBytes(new TextEncoder().encode(str)); }
 function b64ToUtf8(b64){ return new TextDecoder().decode(Uint8Array.from(atob(b64), c => c.charCodeAt(0))); }
 
 async function getFileSha(path){
-  try { const j = await ghJson("/repos/" + CFG.owner + "/" + CFG.repo + "/contents/" + path + "?ref=" + CFG.branch); return j.sha; }
-  catch(e) { return null; }
+  try {
+    const j = await ghJson("/repos/" + CFG.owner + "/" + CFG.repo + "/contents/" + path + "?ref=" + CFG.branch);
+    return j.sha;
+  } catch(e) {
+    if (e.message.startsWith("Not found:")) return null;
+    throw e;
+  }
 }
 async function putFile(path, base64Content, message, sha){
   const body = { message, content: base64Content, branch: CFG.branch };
@@ -166,9 +172,19 @@ async function loadManifest(){
   try {
     const j = await ghJson("/repos/" + CFG.owner + "/" + CFG.repo + "/contents/" + CFG.manifest + "?ref=" + CFG.branch);
     manifestSha = j.sha;
-    const parsed = JSON.parse(b64ToUtf8(j.content));
-    games = Array.isArray(parsed) ? parsed : (parsed.games || []);
-  } catch(e) { manifestSha = null; games = []; }
+    const decoded = b64ToUtf8((j.content || "").replace(/\s/g, ""));
+    const parsed = JSON.parse(decoded);
+    const list = Array.isArray(parsed) ? parsed : parsed && parsed.games;
+    if (!Array.isArray(list)) throw new Error("The games.json manifest has an invalid format.");
+    games = list.filter(g => g && typeof g.file === "string" && /^[a-z0-9._-]+\.html?$/i.test(g.file));
+  } catch(e) {
+    if (e.message.startsWith("Not found:")) {
+      manifestSha = null;
+      games = [];
+      return;
+    }
+    throw e;
+  }
 }
 async function saveManifest(message){
   const content = utf8ToB64(JSON.stringify({ version: 1, games }, null, 2));
@@ -221,6 +237,7 @@ async function removeGame(i){
 async function repairList(){
   try {
     const j = await ghJson("/repos/" + CFG.owner + "/" + CFG.repo + "/contents/" + CFG.gamesDir + "?ref=" + CFG.branch);
+    if (!Array.isArray(j)) throw new Error("GitHub did not return a games folder listing. Check the games folder path.");
     const have = new Set(games.map(g => g.file));
     let added = 0;
     for (const f of j){
@@ -263,6 +280,10 @@ async function upload(){
   msg("Uploading " + name + "…");
   try {
     const existingSha = await getFileSha(CFG.gamesDir + "/" + name);
+    if (existingSha && !confirm("A game file named " + name + " already exists. Replace it?")) {
+      msg("Upload cancelled.");
+      return;
+    }
     await putFile(CFG.gamesDir + "/" + name, b64FromBytes(bytes), "Add/update " + name, existingSha);
     const i = games.findIndex(g => g.file === name);
     const entry = { title, file: name, cat, emoji: icon, color, author, link };
@@ -284,7 +305,9 @@ async function connect(){
     sessionStorage.setItem("fg_admin_token", TOKEN);
     $("whoami").textContent = "Signed in as " + user.login;
     $("loginBox").classList.add("hidden"); $("panel").classList.remove("hidden");
-    await loadManifest(); renderList();
+    await loadManifest();
+    await repairList();
+    renderList();
   } catch(e) { msg(e.message, "err"); }
   $("loginBtn").disabled = false;
 }
@@ -303,7 +326,9 @@ $("logoutBtn").addEventListener("click", () => { sessionStorage.removeItem("fg_a
     const user = await ghJson("/user");
     $("whoami").textContent = "Signed in as " + user.login;
     $("loginBox").classList.add("hidden"); $("panel").classList.remove("hidden");
-    await loadManifest(); renderList();
+    await loadManifest();
+    await repairList();
+    renderList();
   } catch(e) { sessionStorage.removeItem("fg_admin_token"); TOKEN = ""; }
 })();
 </script>
