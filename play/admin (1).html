@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin (online) — Free Games</title>
+<style>
+:root{--bg:#14152e;--surface:#1d1f40;--ink:#eef0ff;--muted:#a2a6d0;--line:#2d3060;
+  --blue:#6f7bff;--yellow:#ffc93c;--mint:#25b896;--coral:#ff6b6b;--body:system-ui,-apple-system,"Segoe UI",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--body);padding:20px;min-height:100vh}
+.wrap{max-width:720px;margin:auto}
+h1{font-size:1.6rem;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 20px;font-size:.92rem}
+.card{background:var(--surface);border-radius:16px;padding:18px;margin-top:14px;box-shadow:inset 0 0 0 1px var(--line)}
+h2{font-size:1.05rem;margin:0 0 10px}
+label{display:block;font-size:.85rem;color:var(--muted);margin:10px 0 4px}
+input[type=text],input[type=password],select{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#14152e;color:var(--ink);font:inherit}
+input[type=file]{width:100%;padding:8px;border-radius:10px;border:1px dashed var(--line);background:#14152e;color:var(--ink);font:inherit}
+input[type=color]{width:52px;height:38px;padding:2px;border-radius:8px;border:1px solid var(--line);background:#14152e}
+button{cursor:pointer;border:0;border-radius:10px;padding:10px 16px;font:700 .95rem var(--body);background:var(--blue);color:#fff;margin-top:10px}
+button.alt{background:#2a2d5c;color:var(--ink)}
+button.del{background:var(--coral);color:#1a1b3a;padding:6px 12px;font-size:.85rem;margin:0}
+button.edit{background:#2a2d5c;color:var(--ink);padding:6px 12px;font-size:.85rem;margin:0}
+button:disabled{opacity:.5;cursor:not-allowed}
+#msg{margin-top:14px;padding:10px 14px;border-radius:10px;background:#2a2d5c;color:var(--yellow);display:none;font-size:.9rem;white-space:pre-wrap}
+#msg.show{display:block}
+#msg.ok{background:rgba(37,184,150,.15);color:var(--mint)}
+#msg.err{background:rgba(255,107,107,.15);color:var(--coral)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row .info{min-width:0}
+.row .name{font-weight:600;font-size:.93rem;word-break:break-word}
+.row .meta{color:var(--muted);font-size:.8rem}
+.row .btns{display:flex;gap:6px;flex-shrink:0}
+.empty{color:var(--muted);padding:12px 0;font-size:.9rem}
+.hidden{display:none}
+a.back{color:var(--muted);font-size:.85rem;text-decoration:none}
+a.back:hover{color:var(--ink)}
+.help{font-size:.82rem;color:var(--muted);background:#14152e;border-radius:10px;padding:10px 12px;margin-top:8px}
+.help code{background:#000;padding:1px 5px;border-radius:5px}
+.help ol{margin:6px 0 0;padding-left:1.1rem}
+.help li{margin:3px 0}
+.grid2{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Free Games — Admin (online)</h1>
+  <p class="sub"><a class="back" href="./">&larr; back to games</a></p>
+  <div id="msg"></div>
+
+  <div class="card" id="loginBox">
+    <h2>Sign in with a GitHub token</h2>
+    <p class="sub" style="margin:0 0 8px">This page edits the games folder on GitHub directly. Your token is only kept for this browser tab.</p>
+    <label for="tok">Personal access token</label>
+    <input id="tok" type="password" placeholder="github_pat_...">
+    <button id="loginBtn">Connect</button>
+    <div class="help">
+      <b>How to make one (one-time, 2 minutes):</b>
+      <ol>
+        <li>GitHub &rarr; your photo (top right) &rarr; <b>Settings</b></li>
+        <li><b>Developer settings</b> &rarr; <b>Personal access tokens</b> &rarr; <b>Fine-grained tokens</b> &rarr; <b>Generate new token</b></li>
+        <li><b>Repository access</b>: Only select repositories &rarr; choose <code id="repoName"></code></li>
+        <li><b>Permissions</b> &rarr; Repository permissions &rarr; <b>Contents: Read and write</b></li>
+        <li>Set an expiry (30&ndash;90 days is fine), generate it, and paste it above</li>
+      </ol>
+    </div>
+  </div>
+
+  <div id="panel" class="hidden">
+    <div class="card">
+      <h2>Connected</h2>
+      <p class="sub" id="whoami" style="margin:0"></p>
+      <button class="alt" id="logoutBtn">Log out</button>
+    </div>
+
+    <div class="card">
+      <h2>Add a game</h2>
+      <label for="title">Game name</label>
+      <input type="text" id="title" placeholder="e.g. Space Invaders">
+      <div class="grid2">
+        <div>
+          <label for="cat">Category</label>
+          <select id="cat">
+            <option>Arcade</option><option>Puzzle</option><option>Action</option>
+            <option>Racing</option><option>Strategy</option><option>Word</option><option>Other</option>
+          </select>
+        </div>
+        <div>
+          <label for="icon">Icon</label>
+          <input type="text" id="icon" placeholder="🎮" maxlength="4" style="width:70px">
+        </div>
+      </div>
+      <label for="color">Card color</label>
+      <input type="color" id="color" value="#8fa0ff">
+      <label for="author">Author (optional)</label>
+      <input type="text" id="author" placeholder="Your name">
+      <label for="link">Author link (optional)</label>
+      <input type="text" id="link" placeholder="https://instagram.com/you">
+      <label for="file">Game file (.html, max 60 KB)</label>
+      <input type="file" id="file" accept=".html,text/html">
+      <button id="uploadBtn">Upload</button>
+    </div>
+
+    <div class="card">
+      <h2>Games on the site</h2>
+      <button class="alt" id="repairBtn">Repair list</button>
+      <button class="alt" id="backupBtn">Download backup</button>
+      <div id="list" style="margin-top:8px"><div class="empty">Loading…</div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ===== 1. EDIT THIS ===== */
+const CFG = { owner: "kamilhassan05", repo: "Free-Games", branch: "main", gamesDir: "play/games", manifest: "play/games.json" };
+/* ========================= */
+const $ = id => document.getElementById(id);
+$("repoName").textContent = CFG.owner + "/" + CFG.repo;
+const API = "https://api.github.com";
+let TOKEN = "", manifestSha = null, games = [];
+
+function msg(t, kind){ const m = $("msg"); m.textContent = t; m.className = "show" + (kind ? " " + kind : ""); clearTimeout(msg._t); msg._t = setTimeout(() => m.className = "", 5000); }
+function humanKB(b){ return (b / 1024).toFixed(1) + " KB"; }
+
+function gh(path, opts){
+  opts = opts || {};
+  const headers = Object.assign({ Authorization: "Bearer " + TOKEN, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" }, opts.headers || {});
+  return fetch(API + path, Object.assign({}, opts, { headers }));
+}
+async function ghJson(path, opts){
+  const r = await gh(path, opts);
+  let j = null; try { j = await r.json(); } catch(e) {}
+  if (!r.ok){
+    const m = (j && j.message) || r.statusText;
+    if (r.status === 401) throw new Error("Your token was rejected. Make a new one.");
+    if (r.status === 403) throw new Error("No permission, or GitHub is rate-limiting you. " + m);
+    if (r.status === 404) throw new Error("Not found: " + path);
+    throw new Error("GitHub error " + r.status + ": " + m);
+  }
+  return j;
+}
+function b64FromBytes(bytes){
+  let out = "", chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) out += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  return btoa(out);
+}
+function utf8ToB64(str){ return b64FromBytes(new TextEncoder().encode(str)); }
+function b64ToUtf8(b64){ return new TextDecoder().decode(Uint8Array.from(atob(b64), c => c.charCodeAt(0))); }
+
+async function getFileSha(path){
+  try { const j = await ghJson("/repos/" + CFG.owner + "/" + CFG.repo + "/contents/" + path + "?ref=" + CFG.branch); return j.sha; }
+  catch(e) { return null; }
+}
+async function putFile(path, base64Content, message, sha){
+  const body = { message, content: base64Content, branch: CFG.branch };
+  if (sha) body.sha = sha;
+  return ghJson("/repos/" + CFG.owner + "/" + CFG.repo + "/contents/" + path, { method: "PUT", body: JSON.stringify(body) });
+}
+async function deleteFile(path, message, sha){
+  return ghJson("/repos/" + CFG.owner + "/" + CFG.repo + "/contents/" + path, { method: "DELETE", body: JSON.stringify({ message, sha, branch: CFG.branch }) });
+}
+
+async function loadManifest(){
+  try {
+    const j = await ghJson("/repos/" + CFG.owner + "/" + CFG.repo + "/contents/" + CFG.manifest + "?ref=" + CFG.branch);
+    manifestSha = j.sha;
+    const parsed = JSON.parse(b64ToUtf8(j.content));
+    games = Array.isArray(parsed) ? parsed : (parsed.games || []);
+  } catch(e) { manifestSha = null; games = []; }
+}
+async function saveManifest(message){
+  const content = utf8ToB64(JSON.stringify({ version: 1, games }, null, 2));
+  for (let attempt = 0; attempt < 2; attempt++){
+    try { const r = await putFile(CFG.manifest, content, message, manifestSha); manifestSha = r.content.sha; return; }
+    catch(e) {
+      if (attempt === 0 && /409|422/.test(e.message)){ await loadManifest(); continue; }
+      throw e;
+    }
+  }
+}
+
+function renderList(){
+  const box = $("list");
+  if (!games.length){ box.innerHTML = '<div class="empty">No games listed yet. Use "Repair list" if games exist on the site but aren\'t listed here.</div>'; return; }
+  box.innerHTML = "";
+  games.forEach((g, i) => {
+    const row = document.createElement("div"); row.className = "row";
+    const info = document.createElement("div"); info.className = "info";
+    const name = document.createElement("div"); name.className = "name"; name.textContent = (g.emoji || "🎮") + " " + g.title;
+    const meta = document.createElement("div"); meta.className = "meta"; meta.textContent = g.cat + " · " + g.file + (g.author ? " · by " + g.author : "");
+    info.append(name, meta);
+    const btns = document.createElement("div"); btns.className = "btns";
+    const editBtn = document.createElement("button"); editBtn.className = "edit"; editBtn.textContent = "Edit"; editBtn.addEventListener("click", () => editGame(i));
+    const delBtn = document.createElement("button"); delBtn.className = "del"; delBtn.textContent = "Delete"; delBtn.addEventListener("click", () => removeGame(i));
+    btns.append(editBtn, delBtn); row.append(info, btns); box.appendChild(row);
+  });
+}
+
+async function editGame(i){
+  const g = games[i];
+  const title = prompt("Title", g.title); if (title === null) return;
+  const cat = prompt("Category", g.cat); if (cat === null) return;
+  const emoji = prompt("Icon (emoji)", g.emoji || "🎮"); if (emoji === null) return;
+  g.title = title.trim() || g.title; g.cat = cat.trim() || g.cat; g.emoji = emoji.trim() || g.emoji;
+  try { await saveManifest("Edit " + g.file); renderList(); msg("Saved. The site updates in about a minute.", "ok"); }
+  catch(e) { msg(e.message, "err"); }
+}
+async function removeGame(i){
+  const g = games[i];
+  if (!confirm("Delete " + g.title + " (" + g.file + ")? This removes the file from GitHub.")) return;
+  try {
+    const sha = await getFileSha(CFG.gamesDir + "/" + g.file);
+    if (sha) await deleteFile(CFG.gamesDir + "/" + g.file, "Delete " + g.file, sha);
+    games.splice(i, 1); await saveManifest("Remove " + g.file); renderList();
+    msg("Deleted. The site updates in about a minute.", "ok");
+  } catch(e) { msg(e.message, "err"); }
+}
+
+async function repairList(){
+  try {
+    const j = await ghJson("/repos/" + CFG.owner + "/" + CFG.repo + "/contents/" + CFG.gamesDir + "?ref=" + CFG.branch);
+    const have = new Set(games.map(g => g.file));
+    let added = 0;
+    for (const f of j){
+      if (f.type !== "file" || !/\.html?$/i.test(f.name) || have.has(f.name)) continue;
+      games.push({ title: f.name.replace(/\.html?$/i, "").replace(/[-_]/g, " "), file: f.name, cat: "Arcade", emoji: "🎮", color: "#8fa0ff", author: "", link: "" });
+      added++;
+    }
+    if (added){ await saveManifest("Repair list: add " + added + " game(s)"); renderList(); msg("Added " + added + " missing game(s).", "ok"); }
+    else msg("Nothing to add — the list already matches the folder.", "ok");
+  } catch(e) { msg(e.message, "err"); }
+}
+
+function backup(){
+  const blob = new Blob([JSON.stringify({ version: 1, games }, null, 2)], { type: "application/json" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "games.json"; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+async function readFile(file){
+  const buf = await file.arrayBuffer();
+  const text = new TextDecoder("utf-8", { fatal: false }).decode(buf);
+  return { bytes: new Uint8Array(buf), text };
+}
+
+async function upload(){
+  const fileInput = $("file"), f = fileInput.files[0];
+  const title = $("title").value.trim(), cat = $("cat").value, icon = $("icon").value.trim() || "🎮";
+  const color = $("color").value, author = $("author").value.trim(), link = $("link").value.trim();
+  if (!f) return msg("Pick a file first.", "err");
+  if (!title) return msg("Enter a game name.", "err");
+  if (!/\.html?$/i.test(f.name)) return msg("Only .html files are allowed.", "err");
+  if (f.size > 61440) return msg("File is too big (max 60 KB).", "err");
+
+  const { bytes, text } = await readFile(f);
+  if (!/<html|<!doctype/i.test(text)) return msg("That doesn't look like an HTML file.", "err");
+  if (/\bsrc\s*=\s*["']https?:\/\//i.test(text) || /\bhref\s*=\s*["']https?:\/\//i.test(text))
+    if (!confirm("This file loads something from the internet (http/https link). It may not work for everyone. Upload anyway?")) return;
+
+  const name = f.name.toLowerCase().replace(/[^a-z0-9._-]/g, "-");
+  msg("Uploading " + name + "…");
+  try {
+    const existingSha = await getFileSha(CFG.gamesDir + "/" + name);
+    await putFile(CFG.gamesDir + "/" + name, b64FromBytes(bytes), "Add/update " + name, existingSha);
+    const i = games.findIndex(g => g.file === name);
+    const entry = { title, file: name, cat, emoji: icon, color, author, link };
+    if (i >= 0) games[i] = entry; else games.push(entry);
+    await saveManifest("Add game: " + title);
+    renderList(); msg("Uploaded " + title + ". The site updates in about a minute.", "ok");
+    fileInput.value = ""; $("title").value = ""; $("author").value = ""; $("link").value = "";
+  } catch(e) { msg(e.message, "err"); }
+}
+
+async function connect(){
+  TOKEN = $("tok").value.trim();
+  if (!TOKEN) return msg("Paste a token first.", "err");
+  $("loginBtn").disabled = true;
+  try {
+    const user = await ghJson("/user");
+    const repo = await ghJson("/repos/" + CFG.owner + "/" + CFG.repo);
+    if (!repo.permissions || !repo.permissions.push) throw new Error("This token can't edit the repo. Check its repository access and permissions.");
+    sessionStorage.setItem("fg_admin_token", TOKEN);
+    $("whoami").textContent = "Signed in as " + user.login;
+    $("loginBox").classList.add("hidden"); $("panel").classList.remove("hidden");
+    await loadManifest(); renderList();
+  } catch(e) { msg(e.message, "err"); }
+  $("loginBtn").disabled = false;
+}
+
+$("loginBtn").addEventListener("click", connect);
+$("uploadBtn").addEventListener("click", upload);
+$("repairBtn").addEventListener("click", repairList);
+$("backupBtn").addEventListener("click", backup);
+$("logoutBtn").addEventListener("click", () => { sessionStorage.removeItem("fg_admin_token"); TOKEN = ""; location.reload(); });
+
+(async () => {
+  const saved = sessionStorage.getItem("fg_admin_token");
+  if (!saved) return;
+  TOKEN = saved;
+  try {
+    const user = await ghJson("/user");
+    $("whoami").textContent = "Signed in as " + user.login;
+    $("loginBox").classList.add("hidden"); $("panel").classList.remove("hidden");
+    await loadManifest(); renderList();
+  } catch(e) { sessionStorage.removeItem("fg_admin_token"); TOKEN = ""; }
+})();
+</script>
+</body>
+</html>
